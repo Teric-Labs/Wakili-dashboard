@@ -60,6 +60,7 @@ const ChannelsPage = () => {
   const [menuAnchor, setMenuAnchor] = useState(null);
   const [menuChannel, setMenuChannel] = useState(null);
   const [fetchError, setFetchError] = useState('');
+  const [telemetryNotice, setTelemetryNotice] = useState('');
 
   const [channelOverview, setChannelOverview] = useState([]);
   const [ussdLogs, setUssdLogs] = useState([]);
@@ -107,22 +108,41 @@ const ChannelsPage = () => {
     ]);
     const [overviewRes, ussdRes, smsRes, ivrRes, webRes, appRes] = settled;
     const failures = [];
+    const next = {
+      overview: [],
+      ussd: [],
+      sms: [],
+      ivr: [],
+      web: [],
+      app: [],
+    };
 
     if (overviewRes.status === 'fulfilled' && overviewRes.value) {
+      next.overview = overviewRes.value;
       setChannelOverview(overviewRes.value);
     } else if (overviewRes.status === 'rejected') {
       failures.push(`overview (${overviewRes.reason?.response?.status || overviewRes.reason?.message || 'error'})`);
     }
-    if (ussdRes.status === 'fulfilled' && Array.isArray(ussdRes.value)) setUssdLogs(ussdRes.value);
-    else if (ussdRes.status === 'rejected') failures.push('ussd');
-    if (smsRes.status === 'fulfilled' && Array.isArray(smsRes.value)) setSmsLogs(smsRes.value);
-    else if (smsRes.status === 'rejected') failures.push('sms');
-    if (ivrRes.status === 'fulfilled' && Array.isArray(ivrRes.value)) setIvrLogs(ivrRes.value);
-    else if (ivrRes.status === 'rejected') failures.push('ivr');
-    if (webRes.status === 'fulfilled' && Array.isArray(webRes.value)) setWebLogs(webRes.value);
-    else if (webRes.status === 'rejected') failures.push('web');
-    if (appRes.status === 'fulfilled' && Array.isArray(appRes.value)) setAppLogs(appRes.value);
-    else if (appRes.status === 'rejected') failures.push('app');
+    if (ussdRes.status === 'fulfilled' && Array.isArray(ussdRes.value)) {
+      next.ussd = ussdRes.value;
+      setUssdLogs(ussdRes.value);
+    } else if (ussdRes.status === 'rejected') failures.push('ussd');
+    if (smsRes.status === 'fulfilled' && Array.isArray(smsRes.value)) {
+      next.sms = smsRes.value;
+      setSmsLogs(smsRes.value);
+    } else if (smsRes.status === 'rejected') failures.push('sms');
+    if (ivrRes.status === 'fulfilled' && Array.isArray(ivrRes.value)) {
+      next.ivr = ivrRes.value;
+      setIvrLogs(ivrRes.value);
+    } else if (ivrRes.status === 'rejected') failures.push('ivr');
+    if (webRes.status === 'fulfilled' && Array.isArray(webRes.value)) {
+      next.web = webRes.value;
+      setWebLogs(webRes.value);
+    } else if (webRes.status === 'rejected') failures.push('web');
+    if (appRes.status === 'fulfilled' && Array.isArray(appRes.value)) {
+      next.app = appRes.value;
+      setAppLogs(appRes.value);
+    } else if (appRes.status === 'rejected') failures.push('app');
 
     if (failures.length) {
       setFetchError(
@@ -131,6 +151,7 @@ const ChannelsPage = () => {
       );
     }
     setLoading(false);
+    return next;
   };
 
   const handleTabChange = (event, newValue) => {
@@ -158,13 +179,62 @@ const ChannelsPage = () => {
     setMenuChannel(null);
   };
 
-  const handleViewTelemetry = () => {
-    const tab = channelTabIndex(menuChannel);
-    setActiveTab(tab);
+  const logsForTab = (tab, data) => {
+    switch (tab) {
+      case 0:
+        return data.overview;
+      case 1:
+        return data.ussd;
+      case 2:
+        return data.sms;
+      case 3:
+        return data.ivr;
+      case 4:
+        return data.app;
+      case 5:
+        return data.web;
+      default: {
+        const _exhaustiveCheck = tab;
+        void _exhaustiveCheck;
+        return [];
+      }
+    }
+  };
+
+  const handleViewTelemetry = async () => {
+    const channel = menuChannel;
+    const tab = channelTabIndex(channel);
+    const label = channel || 'channel';
     handleCloseMenu();
+    setActiveTab(tab);
+    setTelemetryNotice(`Opening ${label} telemetry…`);
+    const data = await fetchBackendChannelsData();
+    const rows = logsForTab(tab, data);
+    const count = Array.isArray(rows) ? rows.length : 0;
+    if (tab === 0) {
+      setTelemetryNotice(
+        count
+          ? `Overview loaded (${count} channels). Open a channel row → View Telemetry for session logs.`
+          : 'No channel overview returned from the backend.'
+      );
+    } else if (count === 0) {
+      setTelemetryNotice(
+        `No ${label} sessions in Firestore yet. Channels telemetry is built from stored conversations ` +
+          `(ussd:/sms:/ivr: user ids). Redeploy the agent with Firebase enabled, then run traffic on that channel.`
+      );
+    } else {
+      setTelemetryNotice(`Showing ${count} ${label} session(s).`);
+    }
+    requestAnimationFrame(() => {
+      document.getElementById('channel-telemetry-panel')?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start',
+      });
+    });
   };
 
   const handleRefresh = () => {
+    setTelemetryNotice('');
     fetchBackendChannelsData();
   };
 
@@ -206,6 +276,16 @@ const ChannelsPage = () => {
         {fetchError && (
           <Alert severity="warning" sx={{ mb: 2 }} onClose={() => setFetchError('')}>
             {fetchError}
+          </Alert>
+        )}
+
+        {telemetryNotice && (
+          <Alert
+            severity={telemetryNotice.startsWith('No ') ? 'info' : 'success'}
+            sx={{ mb: 2 }}
+            onClose={() => setTelemetryNotice('')}
+          >
+            {telemetryNotice}
           </Alert>
         )}
 
@@ -266,7 +346,7 @@ const ChannelsPage = () => {
         })()}
 
         {/* Tab Selection Bar */}
-        <Card sx={{ mb: 3 }}>
+        <Card id="channel-telemetry-panel" sx={{ mb: 3 }}>
           <Tabs
             value={activeTab}
             onChange={handleTabChange}
