@@ -21,6 +21,7 @@ import {
   IconButton,
   Menu,
   MenuItem,
+  Alert,
   useTheme
 } from '@mui/material';
 import {
@@ -57,6 +58,8 @@ const ChannelsPage = () => {
   const [activeTab, setActiveTab] = useState(0);
   const [loading, setLoading] = useState(false);
   const [menuAnchor, setMenuAnchor] = useState(null);
+  const [menuChannel, setMenuChannel] = useState(null);
+  const [fetchError, setFetchError] = useState('');
 
   const [channelOverview, setChannelOverview] = useState([]);
   const [ussdLogs, setUssdLogs] = useState([]);
@@ -81,28 +84,53 @@ const ChannelsPage = () => {
     fetchBackendChannelsData();
   }, []);
 
+  const channelTabIndex = (name) => {
+    const n = String(name || '').toLowerCase();
+    if (n.includes('ussd')) return 1;
+    if (n.includes('sms')) return 2;
+    if (n.includes('ivr') || n.includes('voice')) return 3;
+    if (n.includes('app') || n.includes('mobile')) return 4;
+    if (n.includes('web')) return 5;
+    return 0;
+  };
+
   const fetchBackendChannelsData = async () => {
     setLoading(true);
-    try {
-      const [overviewRes, ussdRes, smsRes, ivrRes, webRes, appRes] = await Promise.all([
-        getChannelsOverview().catch(() => null),
-        getUssdLogs().catch(() => null),
-        getSmsLogs().catch(() => null),
-        getIvrLogs().catch(() => null),
-        getWebLogs().catch(() => null),
-        getAppLogs().catch(() => null),
-      ]);
-      if (overviewRes) setChannelOverview(overviewRes);
-      if (Array.isArray(ussdRes)) setUssdLogs(ussdRes);
-      if (Array.isArray(smsRes)) setSmsLogs(smsRes);
-      if (Array.isArray(ivrRes)) setIvrLogs(ivrRes);
-      if (Array.isArray(webRes)) setWebLogs(webRes);
-      if (Array.isArray(appRes)) setAppLogs(appRes);
-    } catch (e) {
-      console.error("Backend channels fetch error:", e);
-    } finally {
-      setLoading(false);
+    setFetchError('');
+    const settled = await Promise.allSettled([
+      getChannelsOverview(),
+      getUssdLogs(),
+      getSmsLogs(),
+      getIvrLogs(),
+      getWebLogs(),
+      getAppLogs(),
+    ]);
+    const [overviewRes, ussdRes, smsRes, ivrRes, webRes, appRes] = settled;
+    const failures = [];
+
+    if (overviewRes.status === 'fulfilled' && overviewRes.value) {
+      setChannelOverview(overviewRes.value);
+    } else if (overviewRes.status === 'rejected') {
+      failures.push(`overview (${overviewRes.reason?.response?.status || overviewRes.reason?.message || 'error'})`);
     }
+    if (ussdRes.status === 'fulfilled' && Array.isArray(ussdRes.value)) setUssdLogs(ussdRes.value);
+    else if (ussdRes.status === 'rejected') failures.push('ussd');
+    if (smsRes.status === 'fulfilled' && Array.isArray(smsRes.value)) setSmsLogs(smsRes.value);
+    else if (smsRes.status === 'rejected') failures.push('sms');
+    if (ivrRes.status === 'fulfilled' && Array.isArray(ivrRes.value)) setIvrLogs(ivrRes.value);
+    else if (ivrRes.status === 'rejected') failures.push('ivr');
+    if (webRes.status === 'fulfilled' && Array.isArray(webRes.value)) setWebLogs(webRes.value);
+    else if (webRes.status === 'rejected') failures.push('web');
+    if (appRes.status === 'fulfilled' && Array.isArray(appRes.value)) setAppLogs(appRes.value);
+    else if (appRes.status === 'rejected') failures.push('app');
+
+    if (failures.length) {
+      setFetchError(
+        `Could not load channel telemetry for: ${failures.join(', ')}. ` +
+          'Confirm you are signed in as staff and the backend exposes /channels/* routes.'
+      );
+    }
+    setLoading(false);
   };
 
   const handleTabChange = (event, newValue) => {
@@ -119,13 +147,21 @@ const ChannelsPage = () => {
   const paginatedWeb = webLogs.slice(webPage * webRowsPerPage, webPage * webRowsPerPage + webRowsPerPage);
   const paginatedApp = appLogs.slice(appPage * appRowsPerPage, appPage * appRowsPerPage + appRowsPerPage);
 
-  const handleOpenMenu = (event) => {
+  const handleOpenMenu = (event, channelName = null) => {
     event.stopPropagation();
     setMenuAnchor(event.currentTarget);
+    setMenuChannel(channelName);
   };
 
   const handleCloseMenu = () => {
     setMenuAnchor(null);
+    setMenuChannel(null);
+  };
+
+  const handleViewTelemetry = () => {
+    const tab = channelTabIndex(menuChannel);
+    setActiveTab(tab);
+    handleCloseMenu();
   };
 
   const handleRefresh = () => {
@@ -166,6 +202,12 @@ const ChannelsPage = () => {
             Refresh Telemetry
           </Button>
         </Box>
+
+        {fetchError && (
+          <Alert severity="warning" sx={{ mb: 2 }} onClose={() => setFetchError('')}>
+            {fetchError}
+          </Alert>
+        )}
 
         {loading && <LinearProgress sx={{ mb: 3, borderRadius: 2, height: 4 }} />}
 
@@ -297,7 +339,7 @@ const ChannelsPage = () => {
                               />
                             </TableCell>
                             <TableCell align="right">
-                              <IconButton size="small" onClick={handleOpenMenu}>
+                              <IconButton size="small" onClick={(e) => handleOpenMenu(e, row.name)}>
                                 <MoreVertIcon fontSize="small" />
                               </IconButton>
                             </TableCell>
@@ -444,7 +486,7 @@ const ChannelsPage = () => {
                           />
                         </TableCell>
                         <TableCell align="right">
-                          <IconButton size="small" onClick={handleOpenMenu}>
+                          <IconButton size="small" onClick={(e) => handleOpenMenu(e, "USSD")}>
                             <MoreVertIcon fontSize="small" />
                           </IconButton>
                         </TableCell>
@@ -551,7 +593,7 @@ const ChannelsPage = () => {
                         <TableCell sx={{ fontSize: '0.82rem' }}>{log.text}</TableCell>
                         <TableCell><Chip label={log.status} size="small" color="success" sx={{ fontWeight: 700, fontSize: '0.65rem' }} /></TableCell>
                         <TableCell align="right">
-                          <IconButton size="small" onClick={handleOpenMenu}>
+                          <IconButton size="small" onClick={(e) => handleOpenMenu(e, "SMS")}>
                             <MoreVertIcon fontSize="small" />
                           </IconButton>
                         </TableCell>
@@ -660,7 +702,7 @@ const ChannelsPage = () => {
                         <TableCell sx={{ fontWeight: 600 }}>{log.agent}</TableCell>
                         <TableCell><Chip label={log.resolution} size="small" color="primary" sx={{ fontWeight: 700, fontSize: '0.65rem' }} /></TableCell>
                         <TableCell align="right">
-                          <IconButton size="small" onClick={handleOpenMenu}>
+                          <IconButton size="small" onClick={(e) => handleOpenMenu(e, "IVR")}>
                             <MoreVertIcon fontSize="small" />
                           </IconButton>
                         </TableCell>
@@ -776,7 +818,7 @@ const ChannelsPage = () => {
                           />
                         </TableCell>
                         <TableCell align="right">
-                          <IconButton size="small" onClick={handleOpenMenu}>
+                          <IconButton size="small" onClick={(e) => handleOpenMenu(e, "Mobile App")}>
                             <MoreVertIcon fontSize="small" />
                           </IconButton>
                         </TableCell>
@@ -896,7 +938,7 @@ const ChannelsPage = () => {
                           />
                         </TableCell>
                         <TableCell align="right">
-                          <IconButton size="small" onClick={handleOpenMenu}>
+                          <IconButton size="small" onClick={(e) => handleOpenMenu(e, "Web")}>
                             <MoreVertIcon fontSize="small" />
                           </IconButton>
                         </TableCell>
@@ -931,7 +973,7 @@ const ChannelsPage = () => {
           onClose={handleCloseMenu}
           PaperProps={{ sx: { borderRadius: 2, minWidth: 150 } }}
         >
-          <MenuItem onClick={handleCloseMenu} sx={{ fontSize: '0.82rem' }}>
+          <MenuItem onClick={handleViewTelemetry} sx={{ fontSize: '0.82rem' }}>
             <ViewIcon fontSize="small" sx={{ mr: 1, color: 'primary.main' }} /> View Telemetry
           </MenuItem>
           <MenuItem onClick={handleCloseMenu} sx={{ fontSize: '0.82rem', color: 'error.main' }}>
