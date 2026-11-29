@@ -26,6 +26,7 @@ import {
   SmartToy as AiAgentIcon,
   ReportProblem as EscalationsIcon,
   VerifiedUser as AuditIcon,
+  MonitorHeart as ObservabilityIcon,
   NotificationsOutlined as NotificationsIcon,
   SettingsOutlined as SettingsIcon,
   PersonOutline as ProfileIcon,
@@ -69,7 +70,8 @@ const Sidebar = ({ onLogout }) => {
     { text: 'Wakilibot Insights', icon: <AiAgentIcon fontSize="small" />, path: '/ai-agent' },
     { text: 'Escalations & Compliance', icon: <EscalationsIcon fontSize="small" />, path: '/escalations' },
     { text: 'Legal & Policy Archive', icon: <DocumentsIcon fontSize="small" />, path: '/documents' },
-    { text: 'Audit & Security Logs', icon: <AuditIcon fontSize="small" />, path: '/audit-logs' }
+    { text: 'Audit & Security Logs', icon: <AuditIcon fontSize="small" />, path: '/audit-logs' },
+    { text: 'System Health', icon: <ObservabilityIcon fontSize="small" />, path: '/observability' }
   ];
 
   const sidebarContent = (

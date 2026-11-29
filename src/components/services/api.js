@@ -132,6 +132,31 @@ export const getAuditStats = async () => {
   return response.data;
 };
 
+// --- Observability / System Health Endpoints ---
+// The backend aggregates its own request metrics with the agent's, so the
+// dashboard only talks to one service. Traces are keyed by the X-Request-ID
+// returned in every response header.
+export const getObservabilitySummary = async (windowSeconds = 3600) => {
+  const response = await api.get(`/observability/summary?window_seconds=${windowSeconds}`);
+  return response.data;
+};
+
+export const getObservabilityLogs = async (params = {}) => {
+  const { service, level, q, limit = 100 } = params;
+  const query = new URLSearchParams();
+  if (service && service !== 'all') query.set('service', service);
+  if (level && level !== 'all') query.set('level', level);
+  if (q) query.set('q', q);
+  query.set('limit', String(limit));
+  const response = await api.get(`/observability/logs?${query.toString()}`);
+  return response.data;
+};
+
+export const getObservabilityTrace = async (requestId) => {
+  const response = await api.get(`/observability/traces/${encodeURIComponent(requestId)}`);
+  return response.data;
+};
+
 // --- Complaints Endpoints ---
 export const getComplaints = async (params = {}) => {
   const { status, company_name, page = 1, page_size = 50 } = params;

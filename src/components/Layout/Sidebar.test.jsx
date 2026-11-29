@@ -28,7 +28,7 @@ const renderSidebar = (initialRoute = '/') =>
   render(<Sidebar />, { wrapper: ({ children }) => <MemoryRouter initialEntries={[initialRoute]}>{children}</MemoryRouter> });
 
 describe('Sidebar', () => {
-  it('renders the CTDRU Portal brand and all seven main-menu links', () => {
+  it('renders the CTDRU Portal brand and all eight main-menu links', () => {
     renderSidebar();
 
     expect(screen.getAllByText('CTDRU PORTAL').length).toBeGreaterThan(0);
@@ -41,6 +41,7 @@ describe('Sidebar', () => {
       ['Escalations & Compliance', '/escalations'],
       ['Legal & Policy Archive', '/documents'],
       ['Audit & Security Logs', '/audit-logs'],
+      ['System Health', '/observability'],
     ];
     for (const [name, path] of expectedLinks) {
       const links = screen.getAllByRole('link', { name });

@@ -12,6 +12,9 @@ incidents, documents, and the Wakilibot AI agent's conversation activity.
   language distribution, and an escalation queue filter for sessions that
   need officer follow-up
 - Audit logs and officer roster
+- System Health & Observability: live service status, request/error volume,
+  p50/p95/p99 latency, searchable request logs, and cross-service traces by
+  `X-Request-ID`
 - Channel overview (web, USSD, SMS, IVR)
 - Staff-only login (role comes from the backend's staff-email allowlist)
 - Responsive layouts, charts, notifications, and data grids
@@ -51,7 +54,27 @@ All `REACT_APP_*` vars are baked into the bundle at build time by Create React A
 CI=true npm test -- --watchAll=false
 ```
 
-37 tests across 6 suites: pure-function coverage for `src/utils/helpers.js`, one representative test per API resource group in `src/components/services/api.test.js`, and component tests for `OrdersComponent`, `Homepage`, and `Sidebar`. `npm test` alone launches Jest in interactive watch mode.
+41 tests across 6 suites: pure-function coverage for `src/utils/helpers.js`, one representative test per API resource group in `src/components/services/api.test.js`, and component tests for `Homepage`, `Sidebar`, and the System Health page. `npm test` alone launches Jest in interactive watch mode.
+
+## System Health & Observability
+
+The **System Health** page (`/observability`) shows, in one place:
+
+- Health, version and uptime for the backend and the Wakilibot agent
+- Request count, error rate and p50/p95/p99 latency for the last hour
+- A one-hour request/error timeline and the slowest paths
+- Recent errors, with a one-click link to the full trace
+- A searchable request log (by service, level, request ID, path or status)
+
+Every response from the backend and agent carries an `X-Request-ID` header.
+To trace a user-reported problem: open the browser's DevTools → Network, copy
+the failing request's `X-Request-ID`, paste it into **Request Logs**, and open
+the trace to see every backend/agent event for that action.
+
+The backend stores only request metadata (method, path, status, duration,
+correlation ID) in a bounded in-memory buffer — never request/response bodies —
+so complaint content and PII stay out of the logs. The agent is shown as
+`unreachable` if it cannot be reached, without breaking the rest of the page.
 
 ## Docker
 
