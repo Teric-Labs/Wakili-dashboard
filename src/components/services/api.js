@@ -157,6 +157,27 @@ export const getObservabilityTrace = async (requestId) => {
   return response.data;
 };
 
+// --- Synthetic monitors (active per-channel probes + alerting) ---
+export const getMonitors = async () => {
+  const response = await api.get('/monitors');
+  return response.data;
+};
+
+export const getMonitorIncidents = async (limit = 50) => {
+  const response = await api.get(`/monitors/incidents?limit=${limit}`);
+  return response.data;
+};
+
+export const runMonitorNow = async (monitorId) => {
+  const response = await api.post(`/monitors/${encodeURIComponent(monitorId)}/run`);
+  return response.data;
+};
+
+export const sendMonitorTestAlert = async () => {
+  const response = await api.post('/monitors/test-alert');
+  return response.data;
+};
+
 // --- Complaints Endpoints ---
 export const getComplaints = async (params = {}) => {
   const { status, company_name, page = 1, page_size = 50 } = params;

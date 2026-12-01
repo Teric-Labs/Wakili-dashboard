@@ -27,6 +27,7 @@ import {
   ReportProblem as EscalationsIcon,
   VerifiedUser as AuditIcon,
   MonitorHeart as ObservabilityIcon,
+  Radar as MonitorsIcon,
   NotificationsOutlined as NotificationsIcon,
   SettingsOutlined as SettingsIcon,
   PersonOutline as ProfileIcon,
@@ -36,6 +37,7 @@ import CtdruMark from '../Brand/CtdruMark';
 import { tokens } from '../../theme/tokens';
 import ctdruLogo from '../../assets/logo/cropped-CTDR-U-Logo-1-150x150.png';
 import { getEscalations } from '../services/api';
+import { useMonitorAlerts } from '../../utils/monitorAlerts';
 
 const sidebarWidth = 270;
 const SIDEBAR_DARK_BG = tokens.navy;
@@ -48,6 +50,7 @@ const Sidebar = ({ onLogout }) => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [profileAnchor, setProfileAnchor] = useState(null);
   const [openEscalationCount, setOpenEscalationCount] = useState(0);
+  const failingMonitorCount = useMonitorAlerts();
 
   React.useEffect(() => {
     let mounted = true;
@@ -71,6 +74,7 @@ const Sidebar = ({ onLogout }) => {
     { text: 'Escalations & Compliance', icon: <EscalationsIcon fontSize="small" />, path: '/escalations' },
     { text: 'Legal & Policy Archive', icon: <DocumentsIcon fontSize="small" />, path: '/documents' },
     { text: 'Audit & Security Logs', icon: <AuditIcon fontSize="small" />, path: '/audit-logs' },
+    { text: 'Channel Monitors', icon: <MonitorsIcon fontSize="small" />, path: '/monitors' },
     { text: 'System Health', icon: <ObservabilityIcon fontSize="small" />, path: '/observability' }
   ];
 
@@ -183,6 +187,35 @@ const Sidebar = ({ onLogout }) => {
               />
               {openEscalationCount > 0 && (
                 <Chip label={`${openEscalationCount} New`} size="small" color="error" sx={{ height: 18, fontSize: '0.65rem', fontWeight: 700, borderRadius: 0.5 }} />
+              )}
+            </ListItemButton>
+          </ListItem>
+
+          {/* Channel monitor alerts */}
+          <ListItem disablePadding sx={{ mb: 0.5 }}>
+            <ListItemButton
+              component={Link}
+              to="/monitors"
+              sx={{
+                borderRadius: 0,
+                py: 0.75,
+                px: 1,
+                '&:hover': {
+                  backgroundColor: 'rgba(255, 255, 255, 0.04)'
+                }
+              }}
+            >
+              <ListItemIcon sx={{ color: MUTED, minWidth: 32 }}>
+                <Badge badgeContent={failingMonitorCount} color="error" variant="dot" invisible={failingMonitorCount === 0}>
+                  <MonitorsIcon fontSize="small" />
+                </Badge>
+              </ListItemIcon>
+              <ListItemText
+                primary="Channel Alerts"
+                primaryTypographyProps={{ fontSize: '0.82rem', fontWeight: 600, color: NAV_IDLE }}
+              />
+              {failingMonitorCount > 0 && (
+                <Chip label={`${failingMonitorCount} Down`} size="small" color="error" sx={{ height: 18, fontSize: '0.65rem', fontWeight: 700, borderRadius: 0.5 }} />
               )}
             </ListItemButton>
           </ListItem>

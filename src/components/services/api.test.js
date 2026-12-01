@@ -1,17 +1,3 @@
-jest.mock('axios', () => {
-  const mockAxiosInstance = {
-    get: jest.fn(),
-    post: jest.fn(),
-    put: jest.fn(),
-    delete: jest.fn(),
-    interceptors: { response: { use: jest.fn() }, request: { use: jest.fn() } },
-  };
-  return {
-    __esModule: true,
-    default: { create: jest.fn(() => mockAxiosInstance) },
-  };
-});
-
 import axios from 'axios';
 import {
   getDashboardOverview,
@@ -28,6 +14,20 @@ import {
   updateEscalation,
   getPiiComplianceStats,
 } from './api';
+
+jest.mock('axios', () => {
+  const mockAxiosInstance = {
+    get: jest.fn(),
+    post: jest.fn(),
+    put: jest.fn(),
+    delete: jest.fn(),
+    interceptors: { response: { use: jest.fn() }, request: { use: jest.fn() } },
+  };
+  return {
+    __esModule: true,
+    default: { create: jest.fn(() => mockAxiosInstance) },
+  };
+});
 
 const mockAxiosInstance = axios.create();
 

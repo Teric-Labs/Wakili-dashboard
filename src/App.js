@@ -7,6 +7,7 @@ import DocumentsPage from './components/Dashboard/DocumentsPage';
 import AiAgentPage from './components/Dashboard/AiAgentPage';
 import AuditLogsPage from './components/Dashboard/AuditLogsPage';
 import ObservabilityPage from './components/Dashboard/ObservabilityPage';
+import MonitorsPage from './components/Dashboard/MonitorsPage';
 import EscalationsPage from './components/Dashboard/EscalationsPage';
 import LoginPage from './components/Auth/LoginPage';
 import { getStoredAuth, clearStoredAuth } from './components/services/api';
@@ -38,6 +39,7 @@ function App() {
           <Route path="/escalations" element={<EscalationsPage />} />
           <Route path="/audit-logs" element={<AuditLogsPage />} />
           <Route path="/observability" element={<ObservabilityPage />} />
+          <Route path="/monitors" element={<MonitorsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Router>
