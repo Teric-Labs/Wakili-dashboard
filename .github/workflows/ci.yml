@@ -90,6 +90,8 @@ jobs:
           CONCOURSE_USERNAME: ${{ secrets.CONCOURSE_USERNAME || 'EricPeter' }}
           CONCOURSE_TOKEN: ${{ secrets.CONCOURSE_TOKEN }}
           WEBHOOK_TOKEN: ${{ secrets.WEBHOOK_TOKEN || 'concouse-ci-webhook-token' }}
+          BWS_ACCESS_TOKEN: ${{ secrets.BWS_ACCESS_TOKEN }}
+          BWS_SECRET_IDS: ${{ vars.BWS_SECRET_IDS || 'bf5c876e-e158-41c8-80cf-b51600793085,0d9d8dcd-bf0c-4c18-ad71-b516007990bc,ad09392d-b743-466f-a56b-b516007258c3' }}
         run: |
           set -euo pipefail
           if [ -z "${{ secrets.WEBHOOK_TOKEN }}" ]; then
@@ -99,12 +101,21 @@ jobs:
             echo "::error::CONCOURSE_TOKEN is not set; cannot check out concouse-ci or authenticate to GHCR."
             exit 1
           fi
+          # The pipeline's deploy job needs the Bitwarden token. Without it here,
+          # re-setting the pipeline would break that job, so leave the pipeline
+          # as concouse-ci's set-pipelines workflow last set it.
+          if [ -z "$BWS_ACCESS_TOKEN" ]; then
+            echo "::notice::BWS_ACCESS_TOKEN is not set in this repo; skipping set-pipeline (concouse-ci keeps the pipeline up to date)."
+            exit 0
+          fi
           cat > concourse-ci/vars/secrets.yml <<EOF
           registry-username: ${CONCOURSE_USERNAME}
           registry-password: ${CONCOURSE_TOKEN}
           git-username: ${CONCOURSE_USERNAME}
           git-password: ${CONCOURSE_TOKEN}
           webhook-token: ${WEBHOOK_TOKEN}
+          bws-access-token: '${BWS_ACCESS_TOKEN}'
+          bws-secret-ids: '${BWS_SECRET_IDS}'
           EOF
           fly-concourse -t main set-pipeline \
             -p wakili-dashboard \
