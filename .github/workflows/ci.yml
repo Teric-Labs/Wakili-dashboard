@@ -91,7 +91,7 @@ jobs:
           CONCOURSE_TOKEN: ${{ secrets.CONCOURSE_TOKEN }}
           WEBHOOK_TOKEN: ${{ secrets.WEBHOOK_TOKEN || 'concouse-ci-webhook-token' }}
           BWS_ACCESS_TOKEN: ${{ secrets.BWS_ACCESS_TOKEN }}
-          BWS_SECRET_IDS: ${{ vars.BWS_SECRET_IDS || 'bf5c876e-e158-41c8-80cf-b51600793085,0d9d8dcd-bf0c-4c18-ad71-b516007990bc,ad09392d-b743-466f-a56b-b516007258c3' }}
+          BWS_SECRET_IDS: ${{ vars.BWS_SECRET_IDS || 'bf5c876e-e158-41c8-80cf-b51600793085,0d9d8dcd-bf0c-4c18-ad71-b516007990bc,ad09392d-b743-466f-a56b-b516007258c3,e67784b3-1a9a-41a9-b93e-b5190144dd52' }}
         run: |
           set -euo pipefail
           if [ -z "${{ secrets.WEBHOOK_TOKEN }}" ]; then
