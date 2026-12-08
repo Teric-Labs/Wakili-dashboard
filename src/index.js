@@ -3,6 +3,10 @@ import ReactDOM from 'react-dom/client';
 import './index.css';
 import App from './App';
 import reportWebVitals from './reportWebVitals';
+import { initFaro } from './services/faro';
+
+// Browser telemetry to Grafana (no-op unless REACT_APP_FARO_URL is set).
+initFaro({ appName: 'dashboard', traceUrls: [process.env.REACT_APP_BACKEND_URL] });
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(

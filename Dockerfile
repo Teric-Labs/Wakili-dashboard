@@ -7,12 +7,12 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
-ARG RUNTIME_VARS="REACT_APP_BACKEND_URL"
+ARG RUNTIME_VARS="REACT_APP_BACKEND_URL REACT_APP_FARO_URL"
 RUN for name in $RUNTIME_VARS; do export "$name=__RUNTIME_${name}__"; done \
     && npm run build
 
 FROM caddy:2.8-alpine
-ARG RUNTIME_VARS="REACT_APP_BACKEND_URL"
+ARG RUNTIME_VARS="REACT_APP_BACKEND_URL REACT_APP_FARO_URL"
 ENV RUNTIME_VARS=$RUNTIME_VARS
 COPY --from=build /app/build /srv/build-template
 COPY docker/Caddyfile /etc/caddy/Caddyfile
