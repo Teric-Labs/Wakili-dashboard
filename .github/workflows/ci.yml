@@ -1,3 +1,8 @@
+# Runs the tests on every push/PR, and on main (re-)sets this repo's
+# Concourse pipeline. Images are built, published to GHCR and deployed to the
+# VPS by Concourse only (test -> build-and-publish -> deploy; see
+# Teric-Labs/concouse-ci). Render is no longer used.
+
 name: CI/CD
 
 # Every push/PR runs the test suite and a production build. On pushes to main
@@ -123,76 +128,3 @@ jobs:
             -l concourse-ci/vars/secrets.yml \
             --non-interactive
           fly-concourse -t main unpause-pipeline -p wakili-dashboard
-
-  build-and-push:
-    name: Build and Push Docker Image
-    needs: [test]
-    if: github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      # github.repository may contain uppercase letters (e.g. Teric-Labs/...)
-      # but Docker registry names must be fully lowercase.
-      - name: Set lowercase image name
-        run: echo "IMAGE_NAME=ghcr.io/${GITHUB_REPOSITORY,,}" >> $GITHUB_ENV
-
-      - name: Set up QEMU (for multi-arch builds)
-        uses: docker/setup-qemu-action@v3
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Log in to GitHub Container Registry
-        uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Extract Docker metadata
-        id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ${{ env.IMAGE_NAME }}
-          tags: |
-            type=sha
-            type=ref,event=branch
-            type=raw,value=latest,enable={{is_default_branch}}
-
-      - name: Build and push Docker image
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=registry,ref=${{ env.IMAGE_NAME }}:buildcache
-          cache-to: type=registry,ref=${{ env.IMAGE_NAME }}:buildcache,mode=max
-
-      - name: Verify image pushed
-        run: |
-          echo "Image pushed successfully to ${{ env.IMAGE_NAME }}"
-          echo "Tags: ${{ steps.meta.outputs.tags }}"
-
-  deploy-render:
-    name: Deploy to Render
-    needs: [build-and-push]
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Trigger Render deploy hook
-        env:
-          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
-        run: |
-          if [ -z "$RENDER_DEPLOY_HOOK" ]; then
-            echo "::warning::Secret RENDER_DEPLOY_HOOK is not set. Image is on GHCR but Render was not triggered."
-            echo "Add it under Settings → Secrets → Actions from Render → Service → Settings → Deploy Hook."
-            exit 0
-          fi
-          curl --fail --show-error --silent -X POST "$RENDER_DEPLOY_HOOK"
-          echo "Render deploy hook triggered for ghcr.io/teric-labs/wakili-dashboard:latest"
