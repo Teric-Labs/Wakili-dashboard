@@ -36,11 +36,13 @@ import {
 import CtdruMark from '../Brand/CtdruMark';
 import { tokens } from '../../theme/tokens';
 import ctdruLogo from '../../assets/logo/cropped-CTDR-U-Logo-1-150x150.png';
-import { getEscalations } from '../services/api';
+import { getDashboardOverview, getEscalations } from '../services/api';
 import { useMonitorAlerts } from '../../utils/monitorAlerts';
 import { onEscalationsChanged } from '../../utils/escalationEvents';
+import { onClaimsChanged } from '../../utils/caseEvents';
 
-const ESCALATION_COUNT_POLL_MS = 60 * 1000;
+const COUNT_POLL_MS = 60 * 1000;
+const CLAIMS_PATH = '/complaints';
 
 const sidebarWidth = 270;
 const SIDEBAR_DARK_BG = tokens.navy;
@@ -53,12 +55,15 @@ const Sidebar = ({ onLogout }) => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [profileAnchor, setProfileAnchor] = useState(null);
   const [openEscalationCount, setOpenEscalationCount] = useState(0);
+  // Open claims (complaints + incidents not yet resolved/closed): the same
+  // "pending review" figure as the dashboard home page.
+  const [openClaimCount, setOpenClaimCount] = useState(0);
   const failingMonitorCount = useMonitorAlerts();
 
-  // Refreshed on page change, right after any escalation status change
-  // (notifyEscalationsChanged), every minute (new escalations), and when the
-  // tab becomes visible again. Previously only on page change, so resolving an
-  // escalation left the count stale.
+  // Both counts refresh on page change, right after a change
+  // (notifyEscalationsChanged / notifyClaimsChanged), every minute (new
+  // items), and when the tab becomes visible again. Previously the escalation
+  // count refreshed only on page change, so resolving left it stale.
   React.useEffect(() => {
     let mounted = true;
     const fetchOpenEscalationCount = async () => {
@@ -69,16 +74,31 @@ const Sidebar = ({ onLogout }) => {
         // Badge just stays at its last known count if this fails.
       }
     };
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') fetchOpenEscalationCount();
+    const fetchOpenClaimCount = async () => {
+      try {
+        const overview = await getDashboardOverview();
+        const pending = Number(overview?.pending_review);
+        if (mounted && Number.isFinite(pending)) setOpenClaimCount(pending);
+      } catch {
+        // Keep the last known count.
+      }
     };
-    fetchOpenEscalationCount();
-    const unsubscribe = onEscalationsChanged(fetchOpenEscalationCount);
-    const timer = setInterval(fetchOpenEscalationCount, ESCALATION_COUNT_POLL_MS);
+    const refreshAll = () => {
+      fetchOpenEscalationCount();
+      fetchOpenClaimCount();
+    };
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') refreshAll();
+    };
+    refreshAll();
+    const unsubscribeEscalations = onEscalationsChanged(fetchOpenEscalationCount);
+    const unsubscribeClaims = onClaimsChanged(fetchOpenClaimCount);
+    const timer = setInterval(refreshAll, COUNT_POLL_MS);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       mounted = false;
-      unsubscribe();
+      unsubscribeEscalations();
+      unsubscribeClaims();
       clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisible);
     };
@@ -161,8 +181,16 @@ const Sidebar = ({ onLogout }) => {
                       fontSize: '0.85rem', 
                       fontWeight: isSelected ? 700 : 500,
                       color: isSelected ? tokens.white : NAV_IDLE
-                    }} 
+                    }}
                   />
+                  {item.path === CLAIMS_PATH && openClaimCount > 0 && (
+                    <Chip
+                      label={`${openClaimCount} open`}
+                      size="small"
+                      color="warning"
+                      sx={{ height: 18, fontSize: '0.65rem', fontWeight: 700, borderRadius: 0.5 }}
+                    />
+                  )}
                 </ListItemButton>
               </ListItem>
             );

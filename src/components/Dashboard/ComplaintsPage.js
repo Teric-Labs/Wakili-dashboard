@@ -75,6 +75,7 @@ import {
   getComplaintEvidence,
   refreshComplaintEvidenceLink,
 } from '../services/api';
+import { notifyClaimsChanged } from '../../utils/caseEvents';
 
 const EMPTY_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].map((month) => ({
   month,
@@ -265,6 +266,7 @@ const ComplaintsPage = () => {
         created_at: new Date().toISOString()
       };
       setComplaints([newClaim, ...complaints]);
+      notifyClaimsChanged();
       setOpenCreateComplaint(false);
       setComplaintForm({ issue_type: 'sent_money_to_wrong_number', company_name: 'MTN Mobile Money', description: '', contact_details: '', transaction_id: '' });
     } catch (err) {
@@ -288,6 +290,7 @@ const ComplaintsPage = () => {
         created_at: new Date().toISOString()
       };
       setIncidents([newInc, ...incidents]);
+      notifyClaimsChanged();
       setOpenCreateIncident(false);
       setIncidentForm({ product_service: 'MTN Mobile Money', incident_description: '', transaction_id: '' });
     } catch (err) {
@@ -306,6 +309,8 @@ const ComplaintsPage = () => {
         setIncidents(incidents.map(i => i.id === selectedCase.id ? { ...i, status: newStatus } : i));
       }
       setSelectedCase({ ...selectedCase, status: newStatus });
+      // Refresh the sidebar's open-claims count now.
+      notifyClaimsChanged();
     } catch (err) {
       alert("Error updating status: " + (err.response?.data?.detail || err.message));
     }

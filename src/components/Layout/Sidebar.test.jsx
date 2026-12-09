@@ -1,8 +1,9 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Sidebar from './Sidebar';
-import { getEscalations } from '../services/api';
+import { getDashboardOverview, getEscalations } from '../services/api';
 import { notifyEscalationsChanged } from '../../utils/escalationEvents';
+import { notifyClaimsChanged } from '../../utils/caseEvents';
 
 // Sidebar fetches the open-escalations count for its notification badge -
 // mock the api module so this test never touches real axios/network (see
@@ -15,10 +16,12 @@ import { notifyEscalationsChanged } from '../../utils/escalationEvents';
 // runs, leaving getEscalations() returning undefined instead of a promise.
 jest.mock('../services/api', () => ({
   getEscalations: jest.fn(),
+  getDashboardOverview: jest.fn(),
 }));
 
 beforeEach(() => {
   getEscalations.mockResolvedValue([]);
+  getDashboardOverview.mockResolvedValue({ pending_review: 0 });
 });
 
 // The mobile drawer is rendered with ModalProps={{ keepMounted: true }}, so its
@@ -93,5 +96,27 @@ describe('Sidebar', () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+
+  it('updates the open-claims count on Disputes & Claims right after a claim is resolved', async () => {
+    getDashboardOverview
+      .mockResolvedValueOnce({ pending_review: 3 })
+      .mockResolvedValue({ pending_review: 2 });
+    renderSidebar('/complaints');
+
+    expect((await screen.findAllByText('3 open')).length).toBeGreaterThan(0);
+
+    // ComplaintsPage calls this after "resolved" - same route, no navigation.
+    act(() => notifyClaimsChanged());
+
+    await waitFor(() => expect(screen.getAllByText('2 open').length).toBeGreaterThan(0));
+    expect(screen.queryByText('3 open')).toBeNull();
+  });
+
+  it('hides the open-claims count when nothing is open', async () => {
+    getDashboardOverview.mockResolvedValue({ pending_review: 0 });
+    renderSidebar('/complaints');
+    await waitFor(() => expect(getDashboardOverview).toHaveBeenCalled());
+    expect(screen.queryByText(/ open$/)).toBeNull();
   });
 });
