@@ -1,7 +1,8 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import { getEscalations } from '../services/api';
+import { notifyEscalationsChanged } from '../../utils/escalationEvents';
 
 // Sidebar fetches the open-escalations count for its notification badge -
 // mock the api module so this test never touches real axios/network (see
@@ -63,6 +64,34 @@ describe('Sidebar', () => {
     const dashboardLinks = screen.getAllByRole('link', { name: 'Dashboard' });
     for (const link of dashboardLinks) {
       expect(link.className).not.toMatch(/Mui-selected/);
+    }
+  });
+
+  it('updates the open-escalations count right after an escalation changes', async () => {
+    getEscalations.mockResolvedValueOnce([{ id: 'e1' }, { id: 'e2' }]).mockResolvedValue([{ id: 'e2' }]);
+    renderSidebar('/escalations');
+
+    expect((await screen.findAllByText('2 New')).length).toBeGreaterThan(0);
+
+    // e.g. "Mark resolved" on the escalations page - same route, no navigation.
+    act(() => notifyEscalationsChanged());
+
+    await waitFor(() => expect(screen.getAllByText('1 New').length).toBeGreaterThan(0));
+    expect(screen.queryByText('2 New')).toBeNull();
+    expect(getEscalations).toHaveBeenLastCalledWith({ status: 'open' });
+  });
+
+  it('polls the count so new escalations appear without navigating', async () => {
+    jest.useFakeTimers();
+    try {
+      getEscalations.mockResolvedValueOnce([]).mockResolvedValue([{ id: 'new' }]);
+      renderSidebar('/');
+      await act(async () => {
+        jest.advanceTimersByTime(60 * 1000);
+      });
+      await waitFor(() => expect(screen.getAllByText('1 New').length).toBeGreaterThan(0));
+    } finally {
+      jest.useRealTimers();
     }
   });
 });

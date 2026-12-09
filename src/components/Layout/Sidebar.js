@@ -38,6 +38,9 @@ import { tokens } from '../../theme/tokens';
 import ctdruLogo from '../../assets/logo/cropped-CTDR-U-Logo-1-150x150.png';
 import { getEscalations } from '../services/api';
 import { useMonitorAlerts } from '../../utils/monitorAlerts';
+import { onEscalationsChanged } from '../../utils/escalationEvents';
+
+const ESCALATION_COUNT_POLL_MS = 60 * 1000;
 
 const sidebarWidth = 270;
 const SIDEBAR_DARK_BG = tokens.navy;
@@ -52,6 +55,10 @@ const Sidebar = ({ onLogout }) => {
   const [openEscalationCount, setOpenEscalationCount] = useState(0);
   const failingMonitorCount = useMonitorAlerts();
 
+  // Refreshed on page change, right after any escalation status change
+  // (notifyEscalationsChanged), every minute (new escalations), and when the
+  // tab becomes visible again. Previously only on page change, so resolving an
+  // escalation left the count stale.
   React.useEffect(() => {
     let mounted = true;
     const fetchOpenEscalationCount = async () => {
@@ -62,8 +69,19 @@ const Sidebar = ({ onLogout }) => {
         // Badge just stays at its last known count if this fails.
       }
     };
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') fetchOpenEscalationCount();
+    };
     fetchOpenEscalationCount();
-    return () => { mounted = false; };
+    const unsubscribe = onEscalationsChanged(fetchOpenEscalationCount);
+    const timer = setInterval(fetchOpenEscalationCount, ESCALATION_COUNT_POLL_MS);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      mounted = false;
+      unsubscribe();
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [location.pathname]);
 
   const menuItems = [

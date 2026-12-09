@@ -34,6 +34,7 @@ import Sidebar from '../Layout/Sidebar';
 import StatCard from './StatCard';
 import { tokens } from '../../theme/tokens';
 import { getEscalations, updateEscalation, getPiiComplianceStats } from '../services/api';
+import { notifyEscalationsChanged } from '../../utils/escalationEvents';
 
 const STATUS_TABS = ['all', 'open', 'in_review', 'resolved'];
 
@@ -113,6 +114,8 @@ const EscalationsPage = () => {
         prev.map((e) => (e.escalation_id === updated.escalation_id ? { ...e, ...updated } : e))
       );
       setSelected(updated);
+      // Refresh the sidebar's "Open Escalations" count now.
+      notifyEscalationsChanged();
     } catch (e) {
       console.error('Failed to update escalation:', e);
     } finally {
