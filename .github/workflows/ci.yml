@@ -36,9 +36,16 @@ jobs:
         run: npm ci
 
       - name: Run test suite
-        run: npx react-scripts test --watchAll=false
+        # Coverage gate: thresholds in package.json "jest.coverageThreshold".
+        run: npx react-scripts test --watchAll=false --coverage
 
-      - name: Production build
+      # Vulnerability gate on what ships to browsers (build tooling such as
+      # react-scripts is a devDependency and never reaches users).
+      - name: Dependency vulnerability scan (npm audit, runtime deps)
+        run: npm audit --omit=dev --audit-level=high
+
+      # Lint gate: with CI=true, any ESLint warning fails the build.
+      - name: Production build (ESLint gate)
         run: npm run build
 
   # --- Set Concourse Pipeline Job ---
